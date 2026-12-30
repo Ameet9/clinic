@@ -9,6 +9,8 @@ const bool = (def: boolean) =>
 
 const schema = z.object({
   NODE_ENV: z.string().default('development'),
+  // Set to "1" by Vercel.
+  VERCEL: z.string().optional(),
   PORT: z.coerce.number().int().default(3000),
   HOST: z.string().default('0.0.0.0'),
   LOG_LEVEL: z.string().default('info'),
@@ -32,14 +34,19 @@ const schema = z.object({
 });
 
 const parsed = schema.parse(process.env);
+const isVercel = !!parsed.VERCEL;
+const isProduction = isVercel || parsed.NODE_ENV === 'production';
 
 export const config = {
   ...parsed,
-  isProduction: parsed.NODE_ENV === 'production',
+  isVercel,
+  isProduction,
+  // Vercel freezes the process between requests, so an in-process timer cannot send reminders on time there.
+  runWorker: parsed.RUN_WORKER && !isVercel,
   dryRun: parsed.WHATSAPP_ACCESS_TOKEN === '',
   enableDevRoutes:
     parsed.ENABLE_DEV_ROUTES === undefined
-      ? parsed.NODE_ENV !== 'production'
+      ? !isProduction
       : ['1', 'true', 'yes'].includes(parsed.ENABLE_DEV_ROUTES.toLowerCase()),
 };
 

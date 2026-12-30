@@ -7,12 +7,12 @@ const migrationsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)),
 
 /** Applies every migrations/*.sql file that has not run yet, in filename order. */
 export async function migrate(log: (msg: string) => void = console.log): Promise<void> {
+  const files = (await readdir(migrationsDir)).filter((f) => f.endsWith('.sql')).sort();
   const pool = getPool();
   await pool.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
     name text PRIMARY KEY,
     applied_at timestamptz NOT NULL DEFAULT now()
   )`);
-  const files = (await readdir(migrationsDir)).filter((f) => f.endsWith('.sql')).sort();
   const { rows } = await pool.query<{ name: string }>('SELECT name FROM schema_migrations');
   const applied = new Set(rows.map((r) => r.name));
 
