@@ -123,6 +123,12 @@ Tests use `DATABASE_URL_TEST` (default `postgres://clinic:clinic@localhost:5432/
 
 `Dockerfile` builds a production image that runs migrations on start. Set the variables from `.env.example`, with `NODE_ENV=production`. In production the webhook refuses unsigned calls, so `WHATSAPP_APP_SECRET` is required. The worker runs in the same process (`RUN_WORKER=true`). Run one instance, or set `RUN_WORKER=false` on extra instances.
 
+### On Vercel
+
+Vercel runs `src/index.ts`. Set `DATABASE_URL` (a hosted Postgres, for example Neon from the project's _Storage_ tab) and the other variables from `.env.example` in the project settings, then redeploy. Migrations run on start. Until the database is connected, the home page says so and `/health` returns 503.
+
+The reminder worker is off on Vercel, because the process is frozen between requests. **Reminders and recalls are not sent there** until a scheduled job replaces the worker; the always-on `Dockerfile` setup sends them.
+
 Free hosts that sleep will miss webhooks and reminders. Before real patients use it, move to an always-on host and a database in an Indian region for data residency, and have a lawyer review the consent text and privacy notice.
 
 ## Project layout
@@ -130,8 +136,8 @@ Free hosts that sleep will miss webhooks and reminders. Before real patients use
 ```
 migrations/          SQL schema
 src/
-  index.ts           server + worker entry point
-  server.ts          Fastify app wiring
+  index.ts           server + worker entry point (also what Vercel runs)
+  build-app.ts       Fastify app wiring
   config.ts          environment variables
   whatsapp/          webhook route, payload parsing, signature check, Cloud API sender
   bot/               conversation engine (state machine), message copy, conversation storage

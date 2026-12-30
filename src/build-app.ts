@@ -39,6 +39,27 @@ export function createSender(cfg: Config, log: (obj: unknown, msg: string) => vo
   });
 }
 
+/** What people see when they open the site in a browser, until the staff dashboard exists. */
+function homePage(databaseUp: boolean): string {
+  const status = databaseUp
+    ? 'The booking service is running.'
+    : 'The booking service is running, but its database is not connected.';
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clinic booking service</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:36rem;margin:20vh auto;padding:0 1.5rem;color:#1a1a1a}</style>
+</head>
+<body>
+<h1>Clinic booking service</h1>
+<p>${status}</p>
+<p>Patients book by WhatsApp. There is no dashboard here yet.</p>
+</body>
+</html>`;
+}
+
 export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> {
   const cfg = opts.config ?? defaultConfig;
   const app = Fastify({
@@ -64,9 +85,23 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
   const messenger = new Messenger(sender);
   app.decorate('services', { config: cfg, messenger, bot: new Bot(messenger) });
 
-  app.get('/health', async () => {
-    await getPool().query('SELECT 1');
-    return { ok: true, whatsapp: cfg.dryRun ? 'dry-run' : 'live' };
+  const databaseUp = async (): Promise<boolean> => {
+    try {
+      await getPool().query('SELECT 1');
+      return true;
+    } catch (err) {
+      app.log.error({ err }, 'database check failed');
+      return false;
+    }
+  };
+
+  app.get('/', async (_req, reply) => {
+    return reply.type('text/html; charset=utf-8').send(homePage(await databaseUp()));
+  });
+
+  app.get('/health', async (_req, reply) => {
+    const ok = await databaseUp();
+    return reply.code(ok ? 200 : 503).send({ ok, database: ok ? 'up' : 'down', whatsapp: cfg.dryRun ? 'dry-run' : 'live' });
   });
 
   await registerWebhook(app);

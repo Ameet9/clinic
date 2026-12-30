@@ -5,7 +5,7 @@ import { migrate } from '../src/db/migrate.js';
 import { getPool } from '../src/db/pool.js';
 import { seed } from '../src/db/seed.js';
 import { getClinic, listDoctors } from '../src/booking/service.js';
-import { buildApp } from '../src/server.js';
+import { buildApp } from '../src/build-app.js';
 import { sign } from '../src/whatsapp/signature.js';
 import { MemorySender } from '../src/whatsapp/sender.js';
 import type { OutboundMessage } from '../src/whatsapp/types.js';
